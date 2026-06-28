@@ -13,6 +13,11 @@ services:
       - ./migrations:/migrations:ro
     ports:
       - '5432:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   api:
     build:
@@ -20,7 +25,8 @@ services:
       dockerfile: Dockerfile.api
     restart: unless-stopped
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     environment:
       DATABASE_URL: postgresql://postgres:postgres@db:5432/taskguard
       PORT: 3000
@@ -33,10 +39,12 @@ services:
       dockerfile: Dockerfile.worker
     restart: unless-stopped
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     environment:
       DATABASE_URL: postgresql://postgres:postgres@db:5432/taskguard
-      WORKER_ID: worker-1
+      # WORKER_ID intentionally omitted — each container uses its hostname
+      # so `docker-compose up --scale worker=3` gives 3 unique worker ids
       VISIBILITY_TIMEOUT_SEC: 120
       SWEEP_INTERVAL_MS: 30000
       BASE_RETRY_DELAY_MS: 5000
