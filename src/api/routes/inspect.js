@@ -45,4 +45,45 @@ router.get('/dead-letter', async (_req, res, next) => {
   }
 });
 
+router.post('/dead-letter/:id/replay', async (req, res, next) => {
+  const { id } = req.params;
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const dlRow = await client.query(
+      'SELECT * FROM dead_letter_jobs WHERE id = $1',
+      [id]
+    );
+
+    if (dlRow.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'dead-letter job not found' });
+    }
+
+    const dead = dlRow.rows[0];
+
+    // Re-enqueue with a fresh attempt count and new UUID.
+    // No idempotency_key — the handler is responsible for its own idempotency
+    // (see idempotent_write handler: checks side_effects before writing).
+    const newJob = await client.query(
+      `INSERT INTO jobs (type, payload, priority, max_attempts)
+       VALUES ($1, $2, 0, $3)
+       RETURNING id`,
+      [dead.type, dead.payload, dead.attempts]
+    );
+
+    await client.query('COMMIT');
+
+    console.log(`replayed dead-letter id=${id} as new job id=${newJob.rows[0].id}`);
+    res.status(201).json({ job_id: newJob.rows[0].id, status: 'pending' });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    next(err);
+  } finally {
+    client.release();
+  }
+});
+
 module.exports = router;
