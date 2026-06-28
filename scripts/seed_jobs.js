@@ -36,7 +36,7 @@ async function seed() {
        RETURNING id`,
       [
         job.type,
-        JSON.stringify(job.payload),
+        job.payload,
         job.priority ?? 0,
         job.scheduled_at ?? new Date(),
         job.idempotency_key ?? null,

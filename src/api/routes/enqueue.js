@@ -21,7 +21,7 @@ router.post('/enqueue', async (req, res, next) => {
        RETURNING id`,
       [
         type,
-        JSON.stringify(payload),
+        payload,
         priority ?? 0,
         scheduled_at ?? new Date(),
         max_attempts ?? 3,
@@ -47,7 +47,7 @@ router.post('/enqueue', async (req, res, next) => {
         `INSERT INTO jobs (type, payload, priority, scheduled_at, max_attempts)
          VALUES ($1, $2, $3, $4, $5)
          RETURNING id`,
-        [type, JSON.stringify(payload), priority ?? 0, scheduled_at ?? new Date(), max_attempts ?? 3]
+        [type, payload, priority ?? 0, scheduled_at ?? new Date(), max_attempts ?? 3]
       );
       return res.status(201).json({ job_id: fallback.rows[0].id, status: 'pending' });
     }
