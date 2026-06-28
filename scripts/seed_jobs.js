@@ -15,7 +15,7 @@ const jobs = [
   },
   {
     type: 'idempotent_write',
-    payload: { key: 'demo', value: 42 },
+    payload: { dedup_key: 'demo-write-1', value: 42 },
     priority: 0,
     idempotency_key: 'idempotent-demo-1',
   },
