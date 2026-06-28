@@ -5,7 +5,10 @@ const { handleFailure } = require('./retry');
 const { startSweeper } = require('./sweeper');
 const pool = require('../db');
 
-const WORKER_ID = process.env.WORKER_ID || `worker-${process.pid}`;
+const os = require('os');
+// WORKER_ID falls back to hostname so scaled containers (--scale worker=N)
+// each get a unique identity in locked_by without manual env overrides.
+const WORKER_ID = process.env.WORKER_ID || `${os.hostname()}-${process.pid}`;
 const POLL_INTERVAL_MS = parseInt(process.env.POLL_INTERVAL_MS || '1000', 10);
 
 async function markCompleted(jobId) {
