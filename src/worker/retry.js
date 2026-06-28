@@ -3,8 +3,13 @@ const pool = require('../db');
 const BASE_DELAY_MS = parseInt(process.env.BASE_RETRY_DELAY_MS || '5000', 10);
 const MAX_DELAY_MS = parseInt(process.env.MAX_RETRY_DELAY_MS || '300000', 10);
 
+// ±25% jitter on top of the exponential delay.
+// Without jitter, all workers retrying the same broken downstream
+// reschedule to the exact same timestamp — a mini retry storm.
 function backoffMs(attempt) {
-  return Math.min(BASE_DELAY_MS * Math.pow(2, attempt - 1), MAX_DELAY_MS);
+  const base = Math.min(BASE_DELAY_MS * Math.pow(2, attempt - 1), MAX_DELAY_MS);
+  const jitter = 1 + (Math.random() * 0.5 - 0.25);
+  return Math.floor(base * jitter);
 }
 
 async function handleFailure(job, err) {
@@ -24,7 +29,9 @@ async function handleFailure(job, err) {
       [scheduledAt, err.message, job.id]
     );
 
-    console.log(`retrying job id=${job.id} attempt=${job.attempts}/${job.max_attempts} in ${delayMs}ms`);
+    console.log(
+      `retrying job id=${job.id} attempt=${job.attempts}/${job.max_attempts} delay=${delayMs}ms`
+    );
   } else {
     await moveToDeadLetter(job, err);
   }
@@ -38,13 +45,13 @@ async function moveToDeadLetter(job, err) {
     await client.query(
       `INSERT INTO dead_letter_jobs (original_id, type, payload, attempts, last_error)
        VALUES ($1, $2, $3, $4, $5)`,
-      [job.id, job.type, JSON.stringify(job.payload), job.attempts, err.message]
+      [job.id, job.type, job.payload, job.attempts, err.message]
     );
 
     await client.query('DELETE FROM jobs WHERE id = $1', [job.id]);
 
     await client.query('COMMIT');
-    console.log(`job exhausted retries, moved to dead-letter id=${job.id}`);
+    console.log(`job exhausted retries, moved to dead-letter id=${job.id} type=${job.type}`);
   } catch (dbErr) {
     await client.query('ROLLBACK');
     throw dbErr;
