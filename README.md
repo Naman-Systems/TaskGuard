@@ -1,34 +1,49 @@
-📬 Reliable Job Queue with Dead-Letter Recovery
-Small Name: QueueX (or JobVault / ReliQueue / TaskGuard)
+# TaskGuard
 
-📌 What It Is
+A durable background job queue built from scratch on PostgreSQL. No BullMQ, no Celery — just `SELECT FOR UPDATE SKIP LOCKED` and raw SQL.
 
-"Build your own background-job engine — everything every framework hides from you"
+## What it does
 
-A durable job queue system built from scratch where workers pull jobs that survive crashes, support priorities and scheduling, retry with exponential backoff, and failed jobs move to a dead-letter queue for inspection and replay — no Celery, no Sidekiq, no BullMQ.
+- Jobs survive worker crashes (visibility timeout sweeper reclaims stuck jobs)
+- Multiple workers run concurrently without double-processing any job
+- Failed jobs retry with exponential backoff
+- Permanently failed jobs land in a dead-letter queue with replay support
+- Idempotency keys prevent duplicate side effects
 
-🚫 Why This Isn't a Generic Project
+## Quick start
 
-"Using Celery or Sidekiq teaches you the API, not the mechanics. Building the queue yourself forces you to exactly-once delivery myths, retry storms, and what 'reliable' really means when machines crash mid-task."
+```bash
+cp .env.example .env
+docker-compose up -d
 
+# run migrations
+docker-compose exec db psql -U postgres -d taskguard -f /migrations/001_create_jobs.sql
+docker-compose exec db psql -U postgres -d taskguard -f /migrations/002_create_dead_letter.sql
 
-✅ Core Requirements
-#Requirement01Workers pull jobs from a durable queue (not an in-memory list) — jobs must survive a crash02Support job priorities and scheduled (delayed) execution, not just immediate dispatch03Implement automatic retries with exponential backoff on failure, capped at a max attempt count04Jobs that exceed max retries move to a dead-letter queue that can be inspected and replayed05Guarantee a job is never processed by two workers at once, even if a worker dies mid-job (visibility timeout pattern)06Expose an endpoint or CLI to inspect queue depth, in-flight jobs, and dead-letter contents07Demonstrate idempotency: re-running a job that partially completed does not double-apply side effects
+# seed test jobs
+node scripts/seed_jobs.js
 
-🎯 Stretch Goals
+# inspect queue
+curl http://localhost:3000/queue/stats
+```
 
-Add job dependencies (job B only runs after job A succeeds)
-Build a simple web UI to visualize queue health in real time
+## API
 
+| Endpoint | Description |
+|----------|-------------|
+| `POST /jobs/enqueue` | Enqueue a new job |
+| `GET /queue/stats` | Queue depth, in-flight, dead-letter counts |
+| `GET /queue/dead-letter` | List failed jobs |
+| `POST /queue/dead-letter/:id/replay` | Re-enqueue a failed job |
 
-🧠 Skills You'll Master
+## Scale workers
 
-Distributed locking
-Fault tolerance
-Idempotency
-Queueing theory
-Observability
+```bash
+docker-compose up --scale worker=3
+```
 
+## Stack
 
-🛠️ Suggested Tech Stack (your style)
-ComponentToolBackendFastAPI or Node.js (Express)Durable StoragePostgreSQL (jobs table as queue) or Redis (with AOF persistence)Worker ProcessSeparate worker service polling the queueLockingSELECT FOR UPDATE SKIP LOCKED (Postgres)SchedulingCron-style delayed dispatch with scheduled_at columnDashboardStreamlit or simple React UIDeployRailway.app / Docker Compose
+- Node.js 20 + Express
+- PostgreSQL 16 (no ORM, raw `pg`)
+- Docker Compose
