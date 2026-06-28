@@ -1,9 +1,11 @@
 const sendEmail = require('../handlers/send_email');
 const idempotentWrite = require('../handlers/idempotent_write');
+const failingJob = require('../handlers/failing_job');
 
 const handlers = {
   send_email: sendEmail,
   idempotent_write: idempotentWrite,
+  failing_job: failingJob,
 };
 
 async function execute(job) {
