@@ -4,7 +4,7 @@ const enqueue = require('./routes/enqueue');
 const inspect = require('./routes/inspect');
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '64kb' }));
 
 app.use((req, _res, next) => {
   console.log(`${req.method} ${req.path}`);

@@ -6,7 +6,8 @@ async function sendEmail(job) {
   }
 
   // In production this calls SendGrid / SES / SMTP
-  console.log(`[send_email] to=${to} subject="${subject}" body="${body ?? ''}"`);
+  // body is intentionally omitted from logs to avoid storing PII in plaintext
+  console.log(`[send_email] to=${to} subject="${subject}"`);
 
   // Simulate async I/O (e.g. SMTP round-trip)
   await new Promise((resolve) => setTimeout(resolve, 80));

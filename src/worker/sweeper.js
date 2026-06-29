@@ -13,7 +13,7 @@ async function sweep() {
          locked_by  = NULL,
          updated_at = NOW()
      WHERE status = 'running'
-       AND locked_at < NOW() - ($1 || ' seconds')::INTERVAL
+       AND locked_at < NOW() - (INTERVAL '1 second' * $1)
      RETURNING id, type, locked_by, attempts`,
     [VISIBILITY_TIMEOUT_SEC]
   );
